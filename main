@@ -30,6 +30,8 @@ fi
 #pybrainlife is pip-installed into this task's folder on each run, at a pinned commit so an import
 #never picks up unreviewed changes; override with PYBRAINLIFE_REF (a tag, branch or commit of
 #github.com/brainlife/pybrainlife). Move the pin to a release tag once pybrainlife publishes one.
+#Without internet (a local install), set BL_PYBRAINLIFE_PREINSTALLED=true and point
+#BL_SINGULARITY_PYTHON_IMAGE at an image that already has pybrainlife: nothing is downloaded then.
 BL_SINGULARITY_PYTHON_IMAGE="${BL_SINGULARITY_PYTHON_IMAGE:-docker://python:3.11-slim}"
 PYBRAINLIFE_REF="${PYBRAINLIFE_REF:-2bfe782e3b2ab1842f16beec9d53086128f6ee51}"
 
@@ -38,8 +40,10 @@ singularity exec -e \
   -B `pwd`:/task \
   $BL_SINGULARITY_PYTHON_IMAGE bash -c '
     set -e
-    pip install --quiet --disable-pip-version-check --no-cache-dir --target /task/pybrainlife \
-        "https://github.com/brainlife/pybrainlife/archive/$0.zip"
+    if [ "$4" != true ]; then
+        pip install --quiet --disable-pip-version-check --no-cache-dir --target /task/pybrainlife \
+            "https://github.com/brainlife/pybrainlife/archive/$0.zip"
+    fi
     PYTHONPATH=/task/pybrainlife python -c "import sys; sys.argv[0] = \"bl\"; from brainlife.cli.__main__ import main; main()" \
         -H "$1" bids upload -p "$2" "$3"
-  ' "$PYBRAINLIFE_REF" "$BLHOST" "$project" "$root"
+  ' "$PYBRAINLIFE_REF" "$BLHOST" "$project" "$root" "${BL_PYBRAINLIFE_PREINSTALLED:-false}"
